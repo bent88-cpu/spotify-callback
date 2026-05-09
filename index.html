@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spotify Auth → ESP32</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #121212;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .card {
+      background: #1e1e1e;
+      border-radius: 16px;
+      padding: 32px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+
+    .logo {
+      font-size: 48px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      color: #1db954;
+      font-size: 22px;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: #aaa;
+      font-size: 14px;
+      margin-bottom: 24px;
+    }
+
+    .step {
+      background: #282828;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 12px 0;
+      text-align: left;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .step-num {
+      background: #1db954;
+      color: #000;
+      font-weight: bold;
+      border-radius: 50%;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 14px;
+    }
+
+    .step-text {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #ddd;
+    }
+
+    .code-box {
+      background: #0a0a0a;
+      border: 2px solid #1db954;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 20px 0;
+      word-break: break-all;
+      font-family: monospace;
+      font-size: 13px;
+      color: #1db954;
+      text-align: left;
+      position: relative;
+      display: none;
+    }
+
+    .copy-btn {
+      background: #1db954;
+      color: #000;
+      border: none;
+      border-radius: 50px;
+      padding: 10px 20px;
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+      margin-top: 8px;
+      width: 100%;
+      transition: background 0.2s;
+    }
+
+    .copy-btn:hover { background: #17a347; }
+    .copy-btn:active { background: #148a3a; }
+
+    .copied-msg {
+      color: #1db954;
+      font-size: 13px;
+      margin-top: 8px;
+      display: none;
+    }
+
+    .esp32-link {
+      margin-top: 20px;
+      display: none;
+    }
+
+    .esp32-link a {
+      display: inline-block;
+      background: #333;
+      color: #fff;
+      border-radius: 50px;
+      padding: 12px 24px;
+      text-decoration: none;
+      font-weight: bold;
+      font-size: 14px;
+      transition: background 0.2s;
+    }
+
+    .esp32-link a:hover { background: #444; }
+
+    .esp32-ip-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .esp32-ip-row input {
+      flex: 1;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: none;
+      background: #282828;
+      color: #fff;
+      font-size: 14px;
+    }
+
+    .esp32-ip-row button {
+      background: #1db954;
+      color: #000;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .error-box {
+      background: #3a1a1a;
+      border: 1px solid #c0392b;
+      border-radius: 12px;
+      padding: 16px;
+      color: #e74c3c;
+      display: none;
+      margin: 12px 0;
+      font-size: 14px;
+    }
+
+    .waiting {
+      color: #888;
+      font-size: 14px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">🎵</div>
+    <h1>Spotify → ESP32 Auth</h1>
+    <p class="subtitle">Redirected from Spotify. Extracting your auth code...</p>
+
+    <div class="error-box" id="error-box"></div>
+
+    <div id="code-section" style="display:none">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-text">Your Spotify auth code is ready. Copy it using the button below.</div>
+      </div>
+
+      <div class="code-box" id="code-box"></div>
+      <button class="copy-btn" id="copy-btn" onclick="copyCode()">📋 Copy Code</button>
+      <div class="copied-msg" id="copied-msg">✅ Copied to clipboard!</div>
+
+      <div class="step" style="margin-top:16px">
+        <div class="step-num">2</div>
+        <div class="step-text">
+          Enter your ESP32's IP below and click <b>Open ESP32</b> to go directly to the code entry page.
+          <div class="esp32-ip-row">
+            <input type="text" id="esp32-ip" placeholder="192.168.1.XXX" />
+            <button onclick="openESP32()">Open</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-text">On the ESP32 page, click <b>Enter Auth Code</b> and paste your code. Done!</div>
+      </div>
+    </div>
+
+    <div class="waiting" id="waiting">⏳ Checking URL for auth code...</div>
+  </div>
+
+  <script>
+    let authCode = "";
+
+    function getParam(name) {
+      const params = new URLSearchParams(window.location.search);
+      return params.get(name);
+    }
+
+    function showError(msg) {
+      const el = document.getElementById("error-box");
+      el.textContent = msg;
+      el.style.display = "block";
+      document.getElementById("waiting").style.display = "none";
+    }
+
+    function copyCode() {
+      navigator.clipboard.writeText(authCode).then(() => {
+        document.getElementById("copied-msg").style.display = "block";
+        setTimeout(() => document.getElementById("copied-msg").style.display = "none", 3000);
+      }).catch(() => {
+        // Fallback: select the text
+        const range = document.createRange();
+        range.selectNode(document.getElementById("code-box"));
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        document.execCommand("copy");
+        document.getElementById("copied-msg").style.display = "block";
+      });
+    }
+
+    function openESP32() {
+      const ip = document.getElementById("esp32-ip").value.trim();
+      if (!ip) { alert("Enter your ESP32's IP address first."); return; }
+      window.open(`http://${ip}/set-code?code=${encodeURIComponent(authCode)}`, "_blank");
+    }
+
+    // Check for error from Spotify
+    const error = getParam("error");
+    if (error) {
+      showError("Spotify returned an error: " + error);
+    } else {
+      authCode = getParam("code");
+      if (authCode) {
+        document.getElementById("waiting").style.display = "none";
+        document.getElementById("code-section").style.display = "block";
+        document.getElementById("code-box").style.display = "block";
+        document.getElementById("code-box").textContent = authCode;
+      } else {
+        showError("No auth code found in the URL. Make sure you arrived here from the Spotify auth page.");
+      }
+    }
+  </script>
+</body>
+</html>
